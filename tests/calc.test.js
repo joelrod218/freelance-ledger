@@ -67,4 +67,10 @@ t('S corp: salary capped so wages + employer taxes fit in profit', () => {
   near(r.s.salary + r.s.employerFica + r.s.futa, 48500, 0.01); near(r.s.distribution, 0, 0.01);
 });
 t('S corp: costs alone make it a loss at zero profit', () => near(FL.scorp({ profit: 0, salary: 0, costs: 2000 }).savings, -2000, 0.001));
+t('Solo 401(k) / SEP 2027 limits (IR-2026-136, Notice 2026-66)', () => {
+  const s = FL.solo(100000, 'under50', 2027); near(s.soloTotal, 44087.045, 0.001); near(s.sep, 18587.045, 0.001);
+  assert.equal(FL.solo(500000, 'under50', 2027).soloBase, 75000); assert.equal(FL.solo(500000, 'under50', 2027).sep, 75000);
+  assert.equal(FL.solo(500000, '60-63', 2027).soloTotal, 75000 + 11750); assert.equal(FL.solo(500000, '50+', 2027).soloTotal, 75000 + 8500);
+  assert.equal(FL.solo(100000, 'under50').year, 2026);
+});
 console.log(`\n${n} tests passed`);

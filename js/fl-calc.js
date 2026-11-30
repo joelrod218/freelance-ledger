@@ -18,16 +18,21 @@
     seMinEarnings: 400,
     mileage: { h1: 0.725, h2: 0.76 }, // business, 2026: Jan 1-Jun 30 and from Jul 1
     homeOffice: { rate: 5, maxSqft: 300 },
-    limits: { k401: 24500, catchUp50: 8000, catchUp6063: 11250, c415: 72000, comp: 360000, ira: 7500, iraCatch: 1100, sepMinComp: 800, simple: 17000 }
+    limits: { k401: 24500, catchUp50: 8000, catchUp6063: 11250, c415: 72000, comp: 360000, ira: 7500, iraCatch: 1100, sepMinComp: 800, simple: 17000 },
+    // Retirement limits by year: 2027 from IRS IR-2026-136 / Notice 2026-66; 2027 wage base from SSA (checked Nov 30, 2026)
+    limitsByYear: {
+      2026: { k401: 24500, catchUp50: 8000, catchUp6063: 11250, c415: 72000, comp: 360000, ira: 7500, iraCatch: 1100, sepMinComp: 800, simple: 17000, ssWageBase: 184500 },
+      2027: { k401: 25500, catchUp50: 8500, catchUp6063: 11750, c415: 75000, comp: 375000, ira: 7500, iraCatch: 1100, sepMinComp: 800, simple: 17500, ssWageBase: 192300 }
+    }
   };
   var r2 = function (n) { return Math.round((n + Number.EPSILON) * 100) / 100; };
   var num = function (v) { v = +v; return isFinite(v) ? v : 0; };
 
-  function seTax(profit, w2Wages, status) {
+  function seTax(profit, w2Wages, status, wageBase) {
     profit = Math.max(0, num(profit)); w2Wages = Math.max(0, num(w2Wages)); status = status || 'single';
     var base = profit * T.seFactor;
     if (base < T.seMinEarnings) return { base: base, ss: 0, med: 0, se: 0, half: 0, addl: 0 };
-    var ssRoom = Math.max(0, T.ssWageBase - w2Wages);
+    var ssRoom = Math.max(0, (wageBase || T.ssWageBase) - w2Wages);
     var ss = Math.min(base, ssRoom) * T.ssRate;
     var med = base * T.medRate;
     var thr = T.addlMedThreshold[status];
@@ -127,18 +132,19 @@
     return { usable: usable, none: sc(0), slow: sc(i.slow), avg: sc(i.avg) };
   }
 
-  function solo(profit, age) {
+  function solo(profit, age, year) {
     profit = Math.max(0, num(profit));
-    var se = seTax(profit, 0, 'single');
+    var L = T.limitsByYear[year] || T.limits;
+    var se = seTax(profit, 0, 'single', L.ssWageBase);
     var netEarn = Math.max(0, profit - se.half);
-    var comp = Math.min(netEarn, T.limits.comp);
-    var employer = Math.min(comp * 0.20, T.limits.c415);
-    var catchUp = age === '60-63' ? T.limits.catchUp6063 : age === '50+' ? T.limits.catchUp50 : 0;
-    var deferral = Math.min(T.limits.k401, netEarn);
-    var base = Math.min(deferral + employer, T.limits.c415, netEarn);
+    var comp = Math.min(netEarn, L.comp);
+    var employer = Math.min(comp * 0.20, L.c415);
+    var catchUp = age === '60-63' ? L.catchUp6063 : age === '50+' ? L.catchUp50 : 0;
+    var deferral = Math.min(L.k401, netEarn);
+    var base = Math.min(deferral + employer, L.c415, netEarn);
     var catchApplied = Math.min(catchUp, Math.max(0, netEarn - base));
-    var sep = Math.min(employer, T.limits.c415);
-    return { se: se.se, half: se.half, netEarn: netEarn, employer: employer, deferral: deferral, soloTotal: base + catchApplied, soloBase: base, catchUp: catchApplied, sep: sep };
+    var sep = Math.min(employer, L.c415);
+    return { year: L === T.limits ? T.year : +year, limits: L, se: se.se, half: se.half, netEarn: netEarn, employer: employer, deferral: deferral, soloTotal: base + catchApplied, soloBase: base, catchUp: catchApplied, sep: sep };
   }
 
 
