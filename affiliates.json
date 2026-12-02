@@ -1,6 +1,6 @@
 {
   "_readme": "One entry per partner. Put the approved tracking link in \"url\" and set \"live\" to true, then run: node scripts/build.mjs. Anything with an empty url or live:false links to the plain vendor site, gets no 'sponsored' tag and triggers no disclosure banner. Keys match data-aff=\"key\" in pages and lowercase tool names (spaces -> hyphens) in tools.js.",
-  "keeper":    { "name": "Keeper",    "vendor": "https://www.keepertax.com",    "url": "https://keepertax.go2cloud.org/aff_c?offer_id=25&aff_id=2133", "live": true },
+  "keeper":    { "name": "Keeper",    "vendor": "https://www.keepertax.com",    "url": "https://keepertax.go2cloud.org/aff_c?offer_id=25&aff_id=2133", "live": false, "_note": "Paused 2026-12-02: go2cloud tracker host returns 404 since Dec 1. Set live:true again once the tracking link works (or paste a new one from the Keeper dashboard)." },
   "wave":      { "name": "Wave",      "vendor": "https://www.waveapps.com",     "url": "", "live": false },
   "freshbooks":{ "name": "FreshBooks","vendor": "https://www.freshbooks.com",   "url": "", "live": false },
   "quickbooks-online": { "name": "QuickBooks Online", "vendor": "https://quickbooks.intuit.com", "url": "", "live": false },
