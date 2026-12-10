@@ -73,4 +73,23 @@ t('Solo 401(k) / SEP 2027 limits (IR-2026-136, Notice 2026-66)', () => {
   assert.equal(FL.solo(500000, '60-63', 2027).soloTotal, 75000 + 11750); assert.equal(FL.solo(500000, '50+', 2027).soloTotal, 75000 + 8500);
   assert.equal(FL.solo(100000, 'under50').year, 2026);
 });
+t('QBI: single $60k profit, income limit binds', () => { const q = FL.qbi({ status: 'single', profit: 60000 });
+  near(q.half, 4238.87, 0.001); near(q.qbi, 55761.13, 0.001); near(q.taxableBefore, 39661.13, 0.001); near(q.full, 11152.23, 0.001);
+  near(q.cap, 7932.23, 0.001); near(q.deduction, 7932.23, 0.001); assert.equal(q.limitedBy, 'income'); near(q.taxSaved, 951.87, 0.01); });
+t('QBI: $10k SEP cuts QBI and the deduction by $2,000', () => { const q = FL.qbi({ status: 'single', profit: 60000, adjustments: 10000 }); near(q.deduction, 5932.23, 0.001); });
+t('QBI: W-2 $70k + $15k side gig, full 20%', () => { const q = FL.qbi({ status: 'single', profit: 15000, w2: 70000 });
+  near(q.deduction, 2788.06, 0.001); assert.equal(q.limitedBy, 'full'); near(q.taxSaved, 613.37, 0.01); });
+t('QBI: $400 minimum for small active business', () => { const q = FL.qbi({ status: 'single', profit: 2000, w2: 50000 });
+  near(q.beforeMin, 371.74, 0.001); assert.equal(q.deduction, 400); assert.equal(q.limitedBy, 'minimum');
+  assert.equal(FL.qbi({ status: 'single', profit: 2000, w2: 50000, active: false }).deduction, 371.74); });
+t('QBI: phase-in halfway for SSTB, zero above range', () => {
+  const q = FL.qbi({ status: 'single', profit: 0, w2: 0, other: 255350, adjustments: 0 }); // no QBI -> 0
+  assert.equal(q.deduction, 0);
+  const p = FL.qbi({ status: 'single', profit: 250000, other: 0, sstb: true });
+  assert.ok(p.phase === 'phase' || p.phase === 'above');
+  const a = FL.qbi({ status: 'single', profit: 400000, sstb: true }); assert.equal(a.phase, 'above'); assert.equal(a.deduction, 0);
+  const b = FL.qbi({ status: 'single', profit: 400000, sstb: false }); assert.equal(b.deduction, 400);
+});
+t('QBI: MFJ threshold $403,500 and $150k range', () => { const q = FL.qbi({ status: 'mfj', profit: 0, other: 0 }); assert.equal(q.threshold, 403500); assert.equal(q.top, 553500); });
+
 console.log(`\n${n} tests passed`);

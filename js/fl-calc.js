@@ -178,6 +178,36 @@
     };
   }
 
+  /* Qualified business income (QBI) deduction, 2026 (draft 2026 Forms 8995/8995-A, checked Dec 10, 2026).
+     One sole proprietorship, no W-2 wages paid to employees and no qualified property (UBIA), so above the
+     phase-in range the deduction is $0 apart from the $400 minimum. i = {status, profit, w2, other, adjustments,
+     itemized, otherDeductions, capGains, sstb, active} */
+  var QBI = { threshold: { single: 201750, mfj: 403500 }, range: { single: 75000, mfj: 150000 }, minDed: 400, minActive: 1000, rate: 0.2 };
+  function qbi(i) {
+    var status = i.status === 'mfj' ? 'mfj' : 'single';
+    var profit = num(i.profit), w2 = Math.max(0, num(i.w2)), other = num(i.other), adj = Math.max(0, num(i.adjustments));
+    var se = seTax(Math.max(0, profit), w2, status);
+    var half = r2(se.half);
+    var qbiAmt = profit - half - adj;
+    var agi = profit + w2 + other - half - adj;
+    var ded = Math.max(T.stdDed[status], Math.max(0, num(i.itemized)));
+    var taxableBefore = Math.max(0, agi - ded - Math.max(0, num(i.otherDeductions)));
+    var th = QBI.threshold[status], rg = QBI.range[status];
+    var phase = taxableBefore <= th ? 'below' : (taxableBefore >= th + rg ? 'above' : 'phase');
+    var pct = phase === 'below' ? 1 : (phase === 'above' ? 0 : 1 - (taxableBefore - th) / rg);
+    var component = r2(QBI.rate * Math.max(0, qbiAmt) * pct);
+    var cap = r2(QBI.rate * Math.max(0, taxableBefore - Math.max(0, num(i.capGains))));
+    var beforeMin = Math.min(component, cap);
+    var activeQbi = i.active === false ? 0 : (i.sstb ? qbiAmt * pct : qbiAmt);
+    var minDed = activeQbi >= QBI.minActive ? QBI.minDed : 0;
+    var deduction = Math.max(beforeMin, minDed);
+    var limitedBy = deduction === 0 ? 'none' : (minDed > beforeMin ? 'minimum' : (cap < component ? 'income' : (pct < 1 ? 'phase' : 'full')));
+    var taxSaved = incomeTax(taxableBefore, status) - incomeTax(Math.max(0, taxableBefore - deduction), status);
+    return { status: status, se: se.se, half: half, qbi: qbiAmt, agi: agi, deductionUsed: ded, taxableBefore: taxableBefore, phase: phase, pct: pct,
+      full: r2(QBI.rate * Math.max(0, qbiAmt)), component: component, cap: cap, beforeMin: beforeMin, minDed: minDed, deduction: deduction,
+      limitedBy: limitedBy, taxSaved: taxSaved, threshold: th, top: th + rg, carryforward: qbiAmt < 0 ? qbiAmt : 0 };
+  }
+
   // Invoice maths in integer cents to avoid float drift
   function invoice(lines, taxPct, discount) {
     var sub = 0;
@@ -212,5 +242,5 @@
 
   var fmt = function (n, d) { return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
   return { T: T, r2: r2, seTax: seTax, incomeTax: incomeTax, marginalRate: marginalRate, quarterly: quarterly, mileage: mileage, homeOffice: homeOffice,
-    profitFirst: profitFirst, scorp: scorp, runway: runway, solo: solo, invoice: invoice, DUE: DUE, ics: ics, fmt: fmt };
+    profitFirst: profitFirst, scorp: scorp, qbi: qbi, QBI: QBI, runway: runway, solo: solo, invoice: invoice, DUE: DUE, ics: ics, fmt: fmt };
 });
