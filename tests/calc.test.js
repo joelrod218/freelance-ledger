@@ -92,4 +92,24 @@ t('QBI: phase-in halfway for SSTB, zero above range', () => {
 });
 t('QBI: MFJ threshold $403,500 and $150k range', () => { const q = FL.qbi({ status: 'mfj', profit: 0, other: 0 }); assert.equal(q.threshold, 403500); assert.equal(q.top, 553500); });
 
+t('Late fee: 1.5% per started 30-day period, 45 days late', () => {
+  const r = FL.lateFee({ amount: 2500, days: 45, rate: 1.5, method: 'periods' });
+  assert.equal(r.periods, 2); near(r.fee, 75, 0.001); near(r.total, 2575, 0.001); near(r.apr, 24.3333, 0.001); assert.equal(r.overFlUsury, true);
+});
+t('Late fee: 1.5%/month accrued daily equals 18% a year (not over)', () => {
+  const r = FL.lateFee({ amount: 2500, days: 45, rate: 1.5, method: 'daily' }), a = FL.lateFee({ amount: 2500, days: 45, rate: 18, method: 'annual' });
+  near(r.fee, 55.48, 0.001); near(a.fee, 55.48, 0.001); near(r.apr, 18, 1e-9); assert.equal(r.overFlUsury, false);
+});
+t('Late fee: grace period and flat fee', () => {
+  const r = FL.lateFee({ amount: 2500, days: 45, grace: 10, rate: 1, method: 'periods', flat: 35 });
+  assert.equal(r.chargeDays, 35); assert.equal(r.periods, 2); near(r.fee, 85, 0.001);
+  const z = FL.lateFee({ amount: 2500, days: 10, grace: 10, rate: 1, method: 'periods', flat: 35 }); near(z.fee, 0, 0.001);
+});
+t('Late fee: statutory comparisons (FL 7.81%, CA 10%, NY 9%, TX 6% from day 30)', () => {
+  const r = FL.lateFee({ amount: 2500, days: 45, method: 'none' });
+  near(r.statutory.fl, 24.07, 0.001); near(r.statutory.ca, 30.82, 0.001); near(r.statutory.ny, 27.74, 0.001); near(r.statutory.tx, 6.58, 0.001);
+  assert.equal(FL.lateFee({ amount: 2500, days: 29 }).statutory.tx, 0);
+});
+t('Late fee: 30-day periods for 90 days annualize to 18.25%', () => near(FL.lateFee({ amount: 2500, days: 90, rate: 1.5, method: 'periods' }).apr, 18.25, 1e-9));
+
 console.log(`\n${n} tests passed`);

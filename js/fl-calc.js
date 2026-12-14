@@ -240,7 +240,27 @@
     return out.join('\r\n') + '\r\n';
   }
 
+
+  /* Invoice late fee. method: 'periods' (rate % charged once per started 30-day period, on the original amount),
+     'daily' (rate % per month accrued daily = rate*12 per year), 'annual' (rate % per year accrued daily), 'none'.
+     flat = one-time fee once the invoice is past the grace period. Statutory comparison rates are for invoices with no agreed rate. */
+  var LATE = { FL: 7.81, FL_PREV: 7.87, CA: 10, NY: 9, TX: 6, TX_START: 30, FL_USURY: 18 };
+  function lateFee(i) {
+    var amount = Math.max(0, num(i.amount)), days = Math.max(0, Math.floor(num(i.days))), grace = Math.max(0, Math.floor(num(i.grace)));
+    var rate = Math.max(0, num(i.rate)), flat = Math.max(0, num(i.flat)), method = i.method || 'periods';
+    var d = Math.max(0, days - grace), periods = d > 0 ? Math.ceil(d / 30) : 0, pctFee = 0;
+    if (method === 'periods') pctFee = amount * rate / 100 * periods;
+    else if (method === 'daily') pctFee = amount * rate / 100 * 12 * d / 365;
+    else if (method === 'annual') pctFee = amount * rate / 100 * d / 365;
+    var flatFee = d > 0 ? flat : 0, fee = r2(flatFee + pctFee);
+    var apr = days > 0 && amount > 0 ? (flatFee + pctFee) / amount * 365 / days * 100 : 0;
+    var simple = function (pct, n) { return r2(amount * pct / 100 * Math.max(0, n) / 365); };
+    return { amount: amount, days: days, chargeDays: d, periods: method === 'periods' ? periods : 0, pctFee: r2(pctFee), flatFee: flatFee, fee: fee,
+      total: r2(amount + fee), apr: apr, overFlUsury: apr > LATE.FL_USURY + 1e-6,
+      statutory: { fl: simple(LATE.FL, days), ca: simple(LATE.CA, days), ny: simple(LATE.NY, days), tx: simple(LATE.TX, days - (LATE.TX_START - 1)) } };
+  }
+
   var fmt = function (n, d) { return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
   return { T: T, r2: r2, seTax: seTax, incomeTax: incomeTax, marginalRate: marginalRate, quarterly: quarterly, mileage: mileage, homeOffice: homeOffice,
-    profitFirst: profitFirst, scorp: scorp, qbi: qbi, QBI: QBI, runway: runway, solo: solo, invoice: invoice, DUE: DUE, ics: ics, fmt: fmt };
+    profitFirst: profitFirst, scorp: scorp, qbi: qbi, QBI: QBI, runway: runway, solo: solo, invoice: invoice, DUE: DUE, ics: ics, lateFee: lateFee, LATE: LATE, fmt: fmt };
 });
