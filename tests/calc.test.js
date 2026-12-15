@@ -112,4 +112,22 @@ t('Late fee: statutory comparisons (FL 7.81%, CA 10%, NY 9%, TX 6% from day 30)'
 });
 t('Late fee: 30-day periods for 90 days annualize to 18.25%', () => near(FL.lateFee({ amount: 2500, days: 90, rate: 1.5, method: 'periods' }).apr, 18.25, 1e-9));
 
+const Y25 = { year: 2025, profit: 62000, depreciation: 2400, miles: 4000, home: 1500, meals: 600 };
+const Y26 = { year: 2026, profit: 70000, depreciation: 1800, miles: 5000, home: 1500, meals: 800 };
+t('SE mortgage income: Form 1084 Schedule C add-backs incl. mileage depreciation 33c (2025) / 35c (2026)', () => {
+  const r = FL.seMortgage({ years: [Y25, Y26] });
+  near(r.older.mileDep, 1320, 1e-9); near(r.recent.mileDep, 1750, 1e-9); near(r.older.total, 66620, 1e-9); near(r.recent.total, 74250, 1e-9);
+  near(r.avgMonthly, 5869.58, 0.001); assert.equal(r.declining, false); near(r.qualifying, 5869.58, 0.001);
+});
+t('SE mortgage income: declining year uses the lower recent-year figure', () => {
+  const r = FL.seMortgage({ years: [Object.assign({}, Y26, { year: 2025, miles: 0 }), Object.assign({}, Y25, { year: 2026, miles: 0 })] });
+  assert.equal(r.declining, true); near(r.avgMonthly, (72500 + 65300) / 24, 0.01); near(r.qualifying, 65300 / 12, 0.01);
+});
+t('SE mortgage income: DTI room after debts (36/45/50%) and one-year option', () => {
+  const r = FL.seMortgage({ years: [Y25, Y26], debts: 450 });
+  near(r.room[0].housing, 1663.05, 0.001); near(r.room[1].housing, 2191.31, 0.001); near(r.room[2].housing, 2484.79, 0.001);
+  const o = FL.seMortgage({ oneYear: true, years: [null, Y26] }); near(o.qualifying, 6187.5, 1e-9);
+  const z = FL.seMortgage({ years: [{ profit: -5000 }, { profit: -1000 }] }); assert.equal(z.qualifying, 0);
+});
+
 console.log(`\n${n} tests passed`);

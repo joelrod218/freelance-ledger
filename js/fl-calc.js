@@ -260,7 +260,35 @@
       statutory: { fl: simple(LATE.FL, days), ca: simple(LATE.CA, days), ny: simple(LATE.NY, days), tx: simple(LATE.TX, days - (LATE.TX_START - 1)) } };
   }
 
+  /* Self-employed mortgage qualifying income from Schedule C, following the Schedule C lines of Fannie Mae's
+     Cash Flow Analysis (Form 1084, June 2019): net profit -/+ nonrecurring other income/loss + depletion + depreciation
+     (+ business miles x IRS depreciation factor when the standard mileage rate was used) - non-deductible meals
+     + business use of home + amortization/casualty loss. years = [older, recent] (recent only when oneYear).
+     Monthly average over 24 months; when the recent year is lower, also returns the recent-year monthly figure
+     (lenders generally won't average across a decline). dti = max ratios to show the payment room left after debts. */
+  var MORT = { depRate: { 2024: 0.30, 2025: 0.33, 2026: 0.35 }, dti: [36, 45, 50] };
+  function seMortgage(i) {
+    var cf = function (y) {
+      y = y || {};
+      var miles = Math.max(0, num(y.miles)), rate = y.depRate != null && y.depRate !== '' ? Math.max(0, num(y.depRate)) : (MORT.depRate[y.year] || 0);
+      var mileDep = r2(miles * rate);
+      var total = num(y.profit) - num(y.nonrecurring) + Math.max(0, num(y.depletion)) + Math.max(0, num(y.depreciation)) + mileDep
+        - Math.max(0, num(y.meals)) + Math.max(0, num(y.home)) + Math.max(0, num(y.amort));
+      return { profit: num(y.profit), mileDep: mileDep, addBacks: r2(total - num(y.profit)), total: r2(total) };
+    };
+    var ys = i.years || [], one = !!i.oneYear, older = one ? null : cf(ys[0]), recent = cf(ys[1]);
+    var avg = one ? recent.total / 12 : (older.total + recent.total) / 24;
+    var declining = !one && recent.total < older.total, change = !one && older.total ? (recent.total - older.total) / Math.abs(older.total) * 100 : 0;
+    var qualifying = declining ? Math.min(avg, recent.total / 12) : avg;
+    if (recent.total <= 0 || (!one && older.total <= 0 && recent.total <= 0)) qualifying = Math.max(0, Math.min(qualifying, recent.total / 12));
+    qualifying = Math.max(0, qualifying);
+    var debts = Math.max(0, num(i.debts));
+    var room = (i.dti || MORT.dti).map(function (d) { return { dti: d, total: r2(qualifying * d / 100), housing: r2(Math.max(0, qualifying * d / 100 - debts)) }; });
+    return { older: older, recent: recent, oneYear: one, avgMonthly: r2(avg), recentMonthly: r2(recent.total / 12), declining: declining, change: change,
+      qualifying: r2(qualifying), debts: debts, room: room };
+  }
+
   var fmt = function (n, d) { return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
   return { T: T, r2: r2, seTax: seTax, incomeTax: incomeTax, marginalRate: marginalRate, quarterly: quarterly, mileage: mileage, homeOffice: homeOffice,
-    profitFirst: profitFirst, scorp: scorp, qbi: qbi, QBI: QBI, runway: runway, solo: solo, invoice: invoice, DUE: DUE, ics: ics, lateFee: lateFee, LATE: LATE, fmt: fmt };
+    profitFirst: profitFirst, scorp: scorp, qbi: qbi, QBI: QBI, runway: runway, solo: solo, invoice: invoice, DUE: DUE, ics: ics, lateFee: lateFee, LATE: LATE, seMortgage: seMortgage, MORT: MORT, fmt: fmt };
 });
