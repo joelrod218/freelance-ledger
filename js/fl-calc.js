@@ -17,6 +17,7 @@
     qbiApproxThreshold: { single: 200000, mfj: 400000 }, // approximate; QBI limits above this are not modeled
     seMinEarnings: 400,
     mileage: { h1: 0.725, h2: 0.76 }, // business, 2026: Jan 1-Jun 30 and from Jul 1
+    mileage2027: { h1: 0.765, h2: 0.765 }, // business, 2027: IRS Notice 2027-2
     homeOffice: { rate: 5, maxSqft: 300 },
     limits: { k401: 24500, catchUp50: 8000, catchUp6063: 11250, c415: 72000, comp: 360000, ira: 7500, iraCatch: 1100, sepMinComp: 800, simple: 17000 },
     // Retirement limits by year: 2027 from IRS IR-2026-136 / Notice 2026-66; 2027 wage base from SSA (checked Nov 30, 2026)
@@ -98,9 +99,10 @@
     };
   }
 
-  function mileage(h1Miles, h2Miles, savingsRate) {
+  function mileage(h1Miles, h2Miles, savingsRate, year) {
     h1Miles = Math.max(0, num(h1Miles)); h2Miles = Math.max(0, num(h2Miles));
-    var d1 = h1Miles * T.mileage.h1, d2 = h2Miles * T.mileage.h2, total = d1 + d2;
+    var rates = Number(year) === 2027 ? T.mileage2027 : T.mileage;
+    var d1 = h1Miles * rates.h1, d2 = h2Miles * rates.h2, total = d1 + d2;
     return { d1: d1, d2: d2, total: total, saving: total * Math.max(0, num(savingsRate)) / 100 };
   }
 
@@ -266,7 +268,7 @@
      + business use of home + amortization/casualty loss. years = [older, recent] (recent only when oneYear).
      Monthly average over 24 months; when the recent year is lower, also returns the recent-year monthly figure
      (lenders generally won't average across a decline). dti = max ratios to show the payment room left after debts. */
-  var MORT = { depRate: { 2024: 0.30, 2025: 0.33, 2026: 0.35 }, dti: [36, 45, 50] };
+  var MORT = { depRate: { 2024: 0.30, 2025: 0.33, 2026: 0.35, 2027: 0.36 }, dti: [36, 45, 50] };
   function seMortgage(i) {
     var cf = function (y) {
       y = y || {};

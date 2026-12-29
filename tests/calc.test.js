@@ -29,6 +29,7 @@ t('Quarterly: withholding reduces estimates', () => {
 t('Quarterly: QBI skipped above approximate threshold (conservative)', () => { const q = FL.quarterly({ profit: 300000 }); assert.equal(q.qbiDed, 0); assert.equal(q.qbiNote, 'over'); });
 t('Quarterly: payments made reduce remaining', () => { const q = FL.quarterly({ profit: 60000, paid: 3000, left: 2 }); near(q.perFull, (12037.20 - 3000) / 2, 0.01); });
 t('Mileage 2026 two-rate split', () => { const m = FL.mileage(1000, 1000, 25); near(m.d1, 725, 0.001); near(m.d2, 760, 0.001); near(m.total, 1485, 0.001); near(m.saving, 371.25, 0.001); });
+t('Mileage 2027 flat rate 76.5c and 36c depreciation factor', () => { const m = FL.mileage(1000, 1000, 25, 2027); near(m.d1, 765, 0.001); near(m.d2, 765, 0.001); near(m.total, 1530, 0.001); near(m.saving, 382.5, 0.001); const z = FL.mileage(-5, '', 25, 2027); near(z.total, 0, 0.001); assert.equal(FL.MORT.depRate[2027], 0.36); });
 t('Home office simplified caps at 300 sq ft', () => { const h = FL.homeOffice({ office: 400, home: 2000, profit: 50000 }); assert.equal(h.simplified, 1500); });
 t('Home office simplified limited by profit', () => assert.equal(FL.homeOffice({ office: 200, home: 1000, profit: 600 }).simplified, 600));
 t('Home office actual method', () => { const h = FL.homeOffice({ office: 150, home: 1500, profit: 50000, rent: 18000, utilities: 3000, insurance: 600 }); near(h.pct, 0.1, 1e-9); near(h.actual, 2160, 0.001); });
